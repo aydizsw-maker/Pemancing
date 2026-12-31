@@ -1,0 +1,2146 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pemancing Senja</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #1a1025;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .glass-dark {
+            background: rgba(20, 15, 32, 0.58);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 224, 178, 0.22);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+        }
+        .glass-warm {
+            background: rgba(255, 245, 230, 0.14);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 230, 195, 0.3);
+        }
+        .btn-press {
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease;
+        }
+        .btn-press:active {
+            transform: scale(0.94);
+        }
+        .btn-bounce {
+            transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .btn-bounce:active {
+            transform: scale(0.95);
+        }
+        @keyframes floatUp {
+            0% { transform: translate(-50%, 0) scale(0.8); opacity: 0; }
+            20% { transform: translate(-50%, -20px) scale(1.1); opacity: 1; }
+            100% { transform: translate(-50%, -85px) scale(1); opacity: 0; }
+        }
+        .animate-float-up {
+            animation: floatUp 1.3s ease-out forwards;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 20px rgba(251, 146, 60, 0.35); }
+            50% { transform: scale(1.04); box-shadow: 0 0 34px rgba(251, 146, 60, 0.65); }
+        }
+        .pulse-glow {
+            animation: pulseGlow 2.2s infinite ease-in-out;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.9) translateY(14px); opacity: 0; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+        /* Animasi khusus untuk badge rekor baru */
+        @keyframes shimmerBadge {
+            0%, 100% { transform: scale(1); filter: brightness(1); }
+            50% { transform: scale(1.06); filter: brightness(1.2); }
+        }
+        .badge-record {
+            animation: shimmerBadge 1.4s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen relative text-amber-50">
+    <!-- Canvas Utama Permainan -->
+    <canvas id="gameCanvas" class="block w-full h-full"></canvas>
+
+    <!-- Layer Teks Mengambang -->
+    <div id="floatingLayer" class="pointer-events-none fixed inset-0 z-30 overflow-hidden"></div>
+
+    <!-- HUD Atas -->
+    <div id="hud" class="hidden fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <div class="glass-dark rounded-2xl px-4 py-2 flex items-center gap-4 pointer-events-auto">
+            <div class="flex items-center gap-1.5 text-amber-300 font-bold text-sm sm:text-base">
+                <span>🪙</span> <span id="hudCoins">0</span>
+            </div>
+            <div class="w-px h-4 bg-amber-200/20"></div>
+            <div class="flex items-center gap-1.5 text-sky-200 font-semibold text-sm sm:text-base">
+                <span>🐟</span> <span id="hudCatches">0</span>
+            </div>
+            <div class="w-px h-4 bg-amber-200/20"></div>
+            <div class="flex items-center gap-1.5 text-emerald-300 font-semibold text-xs sm:text-sm">
+                <span id="hudBaitIcon">🪱</span> <span id="hudBaitQty">∞</span>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-end gap-2 pointer-events-auto">
+            <button id="btnSettings" class="btn-press glass-dark rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-bold text-sky-200 hover:bg-white/10 cursor-pointer">
+                ⚙️ Suasana
+            </button>
+            <button id="btnCollection" class="btn-press glass-dark rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-bold text-amber-100 hover:bg-white/10 cursor-pointer">
+                📖 Koleksi
+            </button>
+            <button id="btnShop" class="btn-press glass-dark rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-bold text-amber-200 hover:bg-white/10 cursor-pointer">
+                🛒 Umpan
+            </button>
+            <button id="btnAudio" class="btn-press glass-dark rounded-2xl px-3 py-2 text-sm hover:bg-white/10 cursor-pointer" title="Suara">
+                🔊
+            </button>
+        </div>
+    </div>
+
+    <!-- Banner Status Bawah -->
+    <div id="statusBanner" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-20 glass-dark rounded-full px-5 py-2.5 flex items-center gap-2.5 pointer-events-none max-w-[92vw]">
+        <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+        <span id="statusText" class="text-xs sm:text-sm font-semibold text-amber-50 truncate">Tahan layar atau Spasi untuk melempar kail</span>
+    </div>
+
+    <!-- Toast Tangkapan Singkat -->
+    <div id="catchToast" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-30 glass-dark rounded-2xl px-4 py-3 flex items-center gap-3 pointer-events-none">
+        <div id="toastIcon" class="text-3xl">🐟</div>
+        <div>
+            <div id="toastRarity" class="text-[10px] uppercase tracking-wider font-bold text-amber-300">Umum</div>
+            <div id="toastName" class="text-sm font-bold text-white">Ikan Mujair</div>
+            <div id="toastMeta" class="text-xs text-sky-200">0.00 kg • +0 Koin</div>
+        </div>
+    </div>
+
+    <!-- Layar Awal -->
+    <div id="startScreen" class="fixed inset-0 z-30 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-slate-950/30 via-transparent to-slate-950/60">
+        <div class="glass-dark rounded-3xl p-7 sm:p-9 max-w-sm w-full border border-amber-200/25">
+            <div class="text-5xl mb-3">🎣</div>
+            <h1 class="text-3xl sm:text-4xl font-extrabold text-amber-100 tracking-tight mb-2">Pemancing Senja</h1>
+            <p class="text-sm text-amber-100/80 mb-6">Nikmati ketenangan memancing dengan pilihan tempat, waktu, dan cuaca. Lempar kail, rasakan tarikannya, dan kumpulkan ikan langka!</p>
+            <button id="btnStart" class="btn-press pulse-glow w-full py-3.5 px-6 rounded-2xl font-extrabold text-base text-slate-950 bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 hover:from-amber-300 hover:to-rose-300 cursor-pointer">
+                Mulai Memancing
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal Pengaturan Suasana (Tempat, Waktu, Cuaca) -->
+    <div id="settingsModal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div class="glass-dark rounded-3xl p-5 sm:p-6 w-full max-w-md max-h-[85vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-xl font-extrabold text-amber-100">⚙️ Pengaturan Suasana</h2>
+                <button id="closeSettings" class="btn-press px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-bold cursor-pointer">✕</button>
+            </div>
+
+            <!-- Latar Tempat -->
+            <div class="mb-5">
+                <div class="text-xs font-bold uppercase tracking-wider text-amber-300/90 mb-2">📍 Latar Tempat</div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2" id="locationOptions">
+                    <button data-location="danau" class="setting-btn btn-press rounded-2xl px-3 py-2.5 text-xs font-bold border border-white/15 bg-white/5 hover:bg-white/15 cursor-pointer text-center">
+                        🏞️ Dermaga Danau
+                    </button>
+                    <button data-location="pantai" class="setting-btn btn-press rounded-2xl px-3 py-2.5 text-xs font-bold border border-white/15 bg-white/5 hover:bg-white/15 cursor-pointer text-center">
+                        🏖️ Pantai Tropis
+                    </button>
+                    <button data-location="sungai" class="setting-btn btn-press rounded-2xl px-3 py-2.5 text-xs font-bold border border-white/15 bg-white/5 hover:bg-white/15 cursor-pointer text-center">
+                        🌲 Sungai Hutan
+                    </button>
+                </div>
+            </div>
+
+            <!-- Waktu -->
+            <div class="mb-5">
+                <div class="text-xs font-bold uppercase tracking-wider text-amber-300/90 mb-2">🕒 Waktu</div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="timeOptions">
+                    <button data-time="pagi" class="setting-btn btn-press rounded-2xl px-3 py-2.5 text-xs font-bold border border-white/15 bg-white/5 hover:bg-white/15 cursor-pointer text-center">
+                        🌅 Pagi
+                    </button>
+                    <button data-time="siang" class="setting-btn btn-press rounded-2xl px-3 py-2.5 text-xs font-bold border border-white/15 bg-white/5 hover:bg-white/15 cursor-pointer text-center">
+                        ☀️ Siang
+                    </button>
+                    <button data-time="senja" class="setting-btn btn-press rounded-2xl px-3 py-2.5 text-xs font-bold border border-white/15 bg-white/5 hover:bg-white/15 cursor-pointer text-center">
+                        🌇 Senja
+                    </button>
+                    <button data-time="malam" class="setting-btn btn-press rounded-2xl px-3 py-2.5 text-xs font-bold border border-white/15 bg-white/5 hover:bg-white/15 cursor-pointer text-center">
+                        🌙 Malam
+                    </button>
+                </div>
+            </div>
+
+            <!-- Cuaca -->
+            <div class="mb-4">
+                <div class="text-xs font-bold uppercase tracking-wider text-amber-300/90 mb-2">🌦️ Cuaca</div>
+                <div class="grid grid-cols-2 gap-2" id="weatherOptions">
+                    <button data-weather="cerah" class="setting-btn btn-press rounded-2xl px-3 py-2.5 text-xs font-bold border border-white/15 bg-white/5 hover:bg-white/15 cursor-pointer text-center">
+                        ☀️ Cerah
+                    </button>
+                    <button data-weather="berawan" class="setting-btn btn-press rounded-2xl px-3 py-2.5 text-xs font-bold border border-white/15 bg-white/5 hover:bg-white/15 cursor-pointer text-center">
+                        ☁️ Berawan
+                    </button>
+                    <button data-weather="hujan" class="setting-btn btn-press rounded-2xl px-3 py-2.5 text-xs font-bold border border-white/15 bg-white/5 hover:bg-white/15 cursor-pointer text-center">
+                        🌧️ Hujan
+                    </button>
+                    <button data-weather="badai" class="setting-btn btn-press rounded-2xl px-3 py-2.5 text-xs font-bold border border-white/15 bg-white/5 hover:bg-white/15 cursor-pointer text-center">
+                        ⛈️ Badai Petir
+                    </button>
+                </div>
+            </div>
+
+            <div class="rounded-2xl bg-sky-500/15 border border-sky-400/30 p-3 text-[11px] text-sky-200 leading-relaxed">
+                💡 <b>Info:</b> Memancing saat cuaca <b>Hujan</b> atau <b>Badai Petir</b> memberikan bonus peluang mendapatkan ikan <b>Langka</b> &amp; <b>Legendaris</b>!
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Koleksi Ikan -->
+    <div id="collectionModal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div class="glass-dark rounded-3xl p-5 sm:p-6 w-full max-w-lg max-h-[85vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-xl font-extrabold text-amber-100">📖 Koleksi Ikan</h2>
+                <button id="closeCollection" class="btn-press px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-bold cursor-pointer">✕</button>
+            </div>
+            <div id="collectionGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+    </div>
+
+    <!-- Modal Toko Umpan -->
+    <div id="shopModal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div class="glass-dark rounded-3xl p-5 sm:p-6 w-full max-w-md max-h-[85vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-xl font-extrabold text-amber-100">🛒 Toko Umpan</h2>
+                <button id="closeShop" class="btn-press px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-bold cursor-pointer">✕</button>
+            </div>
+            <div id="shopList" class="space-y-3"></div>
+        </div>
+    </div>
+
+    <!-- Modal / Kartu Preview Tangkapan dengan Mini-Canvas Animasi -->
+    <div id="catchPreviewModal" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm hidden">
+        <div class="relative w-full max-w-sm rounded-3xl overflow-hidden border-2 border-amber-400/50 bg-gradient-to-b from-slate-900 via-[#1f162e] to-slate-950 shadow-2xl shadow-amber-900/40 animate-pop text-center">
+            <!-- Header Kelangkaan -->
+            <div class="pt-5 pb-2 px-5 flex items-center justify-center gap-2">
+                <span id="catchRarityBadge" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/40">
+                    Umum
+                </span>
+                <span id="catchRecordBadge" class="hidden badge-record px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 shadow-lg shadow-amber-500/30">
+                    REKOR BARU!
+                </span>
+            </div>
+
+            <!-- Mini-Canvas Animasi Ikan Bergerak -->
+            <div class="relative mx-5 my-2 h-44 rounded-2xl overflow-hidden border border-amber-200/15 bg-gradient-to-b from-[#0b2a3c] via-[#0e3f52] to-[#061e2b] shadow-inner">
+                <canvas id="catchPreviewCanvas" class="w-full h-full block"></canvas>
+            </div>
+
+            <!-- Info Lengkap Tangkapan -->
+            <div class="px-6 pb-6 pt-2">
+                <h2 id="catchFishName" class="text-2xl sm:text-3xl font-bold text-amber-50 tracking-tight mb-3">
+                    Ikan Nila
+                </h2>
+
+                <div class="grid grid-cols-2 gap-3 mb-5">
+                    <div class="rounded-2xl bg-slate-800/80 border border-slate-700/70 p-3">
+                        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Berat</div>
+                        <div id="catchFishWeight" class="text-xl font-bold text-sky-300">0.00 kg</div>
+                    </div>
+                    <div class="rounded-2xl bg-slate-800/80 border border-slate-700/70 p-3">
+                        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Harga Jual</div>
+                        <div class="text-xl font-bold text-amber-300">+<span id="catchFishPrice">0</span> 🪙</div>
+                    </div>
+                </div>
+
+                <button id="closeCatchPreviewBtn" class="btn-bounce w-full py-3.5 px-6 rounded-2xl font-bold text-base sm:text-lg text-slate-950 bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 hover:from-amber-300 hover:to-rose-300 shadow-lg shadow-orange-500/30 cursor-pointer">
+                    Lanjut Memancing
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * DATA IKAN & UMPAN
+         */
+        const FISH_TYPES = [
+            {
+                id: 'mujair', name: 'Ikan Mujair', rarity: 'Umum', value: 18,
+                minW: 0.4, maxW: 1.4, speed: 34, strength: 0.85,
+                color1: '#64748b', color2: '#94a3b8', fin: '#475569',
+                scale: 0.9, depthMin: 0.14, depthMax: 0.55, icon: '🐟', chance: 24
+            },
+            {
+                id: 'nila', name: 'Ikan Nila', rarity: 'Umum', value: 22,
+                minW: 0.5, maxW: 1.8, speed: 36, strength: 0.9,
+                color1: '#0ea5e9', color2: '#7dd3fc', fin: '#0369a1',
+                scale: 0.96, depthMin: 0.16, depthMax: 0.58, icon: '🐟', chance: 22
+            },
+            {
+                id: 'mas', name: 'Ikan Mas', rarity: 'Umum', value: 28,
+                minW: 0.8, maxW: 2.6, speed: 38, strength: 1.0,
+                color1: '#f97316', color2: '#fdba74', fin: '#ea580c',
+                scale: 1.05, depthMin: 0.18, depthMax: 0.65, icon: '🐠', chance: 20
+            },
+            {
+                id: 'gabus', name: 'Ikan Gabus', rarity: 'Unik', value: 44,
+                minW: 1.2, maxW: 3.2, speed: 40, strength: 1.22,
+                color1: '#4d7c0f', color2: '#a3e635', fin: '#365314',
+                scale: 1.15, depthMin: 0.35, depthMax: 0.78, icon: '🐊', chance: 12
+            },
+            {
+                id: 'lele', name: 'Lele Besar', rarity: 'Unik', value: 50,
+                minW: 2.0, maxW: 5.5, speed: 30, strength: 1.45,
+                color1: '#334155', color2: '#1e293b', fin: '#475569',
+                scale: 1.32, depthMin: 0.6, depthMax: 0.9, icon: '🐋', chance: 11
+            },
+            {
+                id: 'gurame', name: 'Ikan Gurame', rarity: 'Unik', value: 55,
+                minW: 1.6, maxW: 4.5, speed: 34, strength: 1.35,
+                color1: '#9a3412', color2: '#fed7aa', fin: '#7c2d12',
+                scale: 1.24, depthMin: 0.28, depthMax: 0.72, icon: '🐡', chance: 10
+            },
+            {
+                id: 'koi', name: 'Koi Emas', rarity: 'Langka', value: 65,
+                minW: 1.2, maxW: 3.4, speed: 46, strength: 1.28,
+                color1: '#fbbf24', color2: '#fff7ed', fin: '#dc2626',
+                scale: 1.18, depthMin: 0.25, depthMax: 0.72, icon: '🎏', chance: 9
+            },
+            {
+                id: 'patin', name: 'Ikan Patin', rarity: 'Langka', value: 78,
+                minW: 2.4, maxW: 6.0, speed: 42, strength: 1.5,
+                color1: '#475569', color2: '#cbd5e1', fin: '#334155',
+                scale: 1.36, depthMin: 0.5, depthMax: 0.88, icon: '🦈', chance: 7
+            },
+            {
+                id: 'belut', name: 'Belut Raksasa', rarity: 'Langka', value: 88,
+                minW: 2.0, maxW: 5.8, speed: 50, strength: 1.62,
+                color1: '#155e75', color2: '#67e8f9', fin: '#0e7490',
+                scale: 1.34, depthMin: 0.62, depthMax: 0.92, icon: '🐍', chance: 6
+            },
+            {
+                id: 'arwana', name: 'Ikan Arwana Langka', rarity: 'Legendaris', value: 160,
+                minW: 2.8, maxW: 6.2, speed: 58, strength: 1.85,
+                color1: '#ef4444', color2: '#fde047', fin: '#b91c1c',
+                scale: 1.42, depthMin: 0.2, depthMax: 0.6, icon: '🐉', chance: 4
+            },
+            {
+                id: 'naga_air', name: 'Naga Air Emas', rarity: 'Legendaris', value: 220,
+                minW: 3.5, maxW: 8.5, speed: 62, strength: 2.0,
+                color1: '#f59e0b', color2: '#fef08a', fin: '#ea580c',
+                scale: 1.5, depthMin: 0.22, depthMax: 0.68, icon: '✨', chance: 2.5
+            },
+            {
+                id: 'boot', name: 'Sepatu Bot Bekas', rarity: 'Sampah', value: 4,
+                minW: 0.9, maxW: 1.1, speed: 14, strength: 0.5,
+                color1: '#5c4033', color2: '#3e2723', fin: '#2d1b14',
+                scale: 1.0, depthMin: 0.75, depthMax: 0.92, icon: '👢', chance: 5
+            }
+        ];
+
+        const BAIT_SHOP = [
+            { id: 'cacing', name: 'Cacing Tanah', icon: '🪱', price: 0, desc: 'Umpan dasar tanpa batas', rareBoost: 0, biteSpeed: 1.0 },
+            { id: 'pelet', name: 'Pelet Wangi', icon: '🟠', price: 45, desc: '5x • Tarikan ikan lebih cepat', rareBoost: 0.6, biteSpeed: 1.45, qty: 5 },
+            { id: 'udang', name: 'Udang Segar', icon: '🦐', price: 110, desc: '5x • Peluang besar ikan Langka & Legendaris', rareBoost: 1.4, biteSpeed: 1.65, qty: 5 }
+        ];
+
+        /**
+         * PENGATURAN SUASANA (LOKASI, WAKTU, CUACA)
+         */
+        const ambiance = JSON.parse(localStorage.getItem('pemancingSenjaAmbiance') || 'null') || {
+            location: 'danau', // danau, pantai, sungai
+            timeOfDay: 'senja', // pagi, siang, senja, malam
+            weather: 'cerah' // cerah, berawan, hujan, badai
+        };
+
+        function saveAmbiance() {
+            try {
+                localStorage.setItem('pemancingSenjaAmbiance', JSON.stringify(ambiance));
+            } catch (e) {}
+        }
+
+        function updateSettingsUI() {
+            document.querySelectorAll('#locationOptions [data-location]').forEach(btn => {
+                const active = btn.dataset.location === ambiance.location;
+                btn.classList.toggle('bg-amber-400', active);
+                btn.classList.toggle('text-slate-950', active);
+                btn.classList.toggle('border-amber-300', active);
+                btn.classList.toggle('bg-white/5', !active);
+                btn.classList.toggle('text-amber-50', !active);
+                btn.classList.toggle('border-white/15', !active);
+            });
+            document.querySelectorAll('#timeOptions [data-time]').forEach(btn => {
+                const active = btn.dataset.time === ambiance.timeOfDay;
+                btn.classList.toggle('bg-amber-400', active);
+                btn.classList.toggle('text-slate-950', active);
+                btn.classList.toggle('border-amber-300', active);
+                btn.classList.toggle('bg-white/5', !active);
+                btn.classList.toggle('text-amber-50', !active);
+                btn.classList.toggle('border-white/15', !active);
+            });
+            document.querySelectorAll('#weatherOptions [data-weather]').forEach(btn => {
+                const active = btn.dataset.weather === ambiance.weather;
+                btn.classList.toggle('bg-amber-400', active);
+                btn.classList.toggle('text-slate-950', active);
+                btn.classList.toggle('border-amber-300', active);
+                btn.classList.toggle('bg-white/5', !active);
+                btn.classList.toggle('text-amber-50', !active);
+                btn.classList.toggle('border-white/15', !active);
+            });
+        }
+
+        /**
+         * DATA REKOR BERAT & PREVIEW TANGKAPAN
+         */
+        let fishRecords = JSON.parse(localStorage.getItem('pemancingSenjaRecords') || '{}');
+        const catchPreviewModal = document.getElementById('catchPreviewModal');
+        const catchPreviewCanvas = document.getElementById('catchPreviewCanvas');
+        const catchPreviewCtx = catchPreviewCanvas.getContext('2d');
+        const catchFishNameEl = document.getElementById('catchFishName');
+        const catchRarityBadgeEl = document.getElementById('catchRarityBadge');
+        const catchRecordBadgeEl = document.getElementById('catchRecordBadge');
+        const catchFishWeightEl = document.getElementById('catchFishWeight');
+        const catchFishPriceEl = document.getElementById('catchFishPrice');
+        const closeCatchPreviewBtn = document.getElementById('closeCatchPreviewBtn');
+
+        let previewAnimId = null;
+        let previewItem = null;
+        let previewBubbles = [];
+        let previewSparkles = [];
+
+        function getRarityStyle(rarity) {
+            const map = {
+                'Umum': 'bg-slate-500/25 text-slate-200 border-slate-400/40',
+                'Unik': 'bg-emerald-500/25 text-emerald-300 border-emerald-400/40',
+                'Tidak Umum': 'bg-emerald-500/25 text-emerald-300 border-emerald-400/40',
+                'Langka': 'bg-sky-500/25 text-sky-300 border-sky-400/40',
+                'Legendaris': 'bg-amber-500/25 text-amber-300 border-amber-400/50',
+                'Sampah': 'bg-stone-500/25 text-stone-300 border-stone-400/40'
+            };
+            return map[rarity] || map['Umum'];
+        }
+
+        function computeWeightRange(fish) {
+            if (fish.minW !== undefined && fish.maxW !== undefined) {
+                return [fish.minW, fish.maxW];
+            }
+            if (fish.minWeight !== undefined && fish.maxWeight !== undefined) {
+                return [fish.minWeight, fish.maxWeight];
+            }
+            return [0.3, 1.5];
+        }
+
+        function initPreviewParticles(rarity) {
+            previewBubbles = Array.from({ length: 14 }, () => ({
+                x: Math.random(),
+                y: Math.random(),
+                r: 2 + Math.random() * 4.5,
+                speed: 0.12 + Math.random() * 0.22,
+                wobble: Math.random() * Math.PI * 2
+            }));
+            const sparkleCount = (rarity === 'Legendaris') ? 20 : (rarity === 'Langka' ? 12 : 0);
+            previewSparkles = Array.from({ length: sparkleCount }, () => ({
+                angle: Math.random() * Math.PI * 2,
+                dist: 48 + Math.random() * 38,
+                size: 2 + Math.random() * 3,
+                speed: 0.8 + Math.random() * 1.4,
+                phase: Math.random() * Math.PI * 2
+            }));
+        }
+
+        function drawAnimatedPreviewFish(ts) {
+            if (!previewItem) return;
+            const dpr = window.devicePixelRatio || 1;
+            const rect = catchPreviewCanvas.getBoundingClientRect();
+            const w = rect.width || 300;
+            const h = rect.height || 176;
+            if (catchPreviewCanvas.width !== Math.round(w * dpr) || catchPreviewCanvas.height !== Math.round(h * dpr)) {
+                catchPreviewCanvas.width = Math.round(w * dpr);
+                catchPreviewCanvas.height = Math.round(h * dpr);
+            }
+            const c = catchPreviewCtx;
+            c.setTransform(dpr, 0, 0, dpr, 0, 0);
+            c.clearRect(0, 0, w, h);
+
+            const t = ts * 0.001;
+
+            // Sinar lembut bawah air
+            const rayGrad = c.createRadialGradient(w * 0.5, -10, 10, w * 0.5, h * 0.5, w * 0.65);
+            rayGrad.addColorStop(0, 'rgba(251, 191, 36, 0.22)');
+            rayGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.10)');
+            rayGrad.addColorStop(1, 'rgba(6, 30, 43, 0)');
+            c.fillStyle = rayGrad;
+            c.fillRect(0, 0, w, h);
+
+            // Gelembung air naik
+            for (const b of previewBubbles) {
+                b.y -= b.speed * 0.016;
+                if (b.y < -0.08) {
+                    b.y = 1.08;
+                    b.x = Math.random();
+                }
+                const bx = b.x * w + Math.sin(t * 2.2 + b.wobble) * 5;
+                const by = b.y * h;
+                c.beginPath();
+                c.arc(bx, by, b.r, 0, Math.PI * 2);
+                c.strokeStyle = 'rgba(186, 230, 253, 0.45)';
+                c.fillStyle = 'rgba(186, 230, 253, 0.12)';
+                c.lineWidth = 1.2;
+                c.fill();
+                c.stroke();
+            }
+
+            const cx = w / 2;
+            const cy = h / 2 + Math.sin(t * 2.6) * 7;
+            const bodyColor = previewItem.color1 || previewItem.color || '#f97316';
+            const bodyColor2 = previewItem.color2 || '#f8fafc';
+            const finColor = previewItem.fin || previewItem.finColor || '#fde047';
+            const isBoot = (previewItem.id === 'boot') || (previewItem.name || '').toLowerCase().includes('sepatu');
+
+            // Kilau partikel untuk ikan Langka / Legendaris
+            for (const sp of previewSparkles) {
+                const sx = cx + Math.cos(t * sp.speed + sp.angle) * sp.dist;
+                const sy = cy + Math.sin(t * sp.speed * 0.8 + sp.angle) * (sp.dist * 0.55);
+                const alpha = 0.35 + 0.65 * Math.abs(Math.sin(t * 3 + sp.phase));
+                c.save();
+                c.translate(sx, sy);
+                c.globalAlpha = alpha;
+                c.fillStyle = previewItem.rarity === 'Legendaris' ? '#fde047' : '#7dd3fc';
+                c.beginPath();
+                c.moveTo(0, -sp.size * 1.6);
+                c.lineTo(sp.size * 0.6, 0);
+                c.lineTo(0, sp.size * 1.6);
+                c.lineTo(-sp.size * 0.6, 0);
+                c.closePath();
+                c.fill();
+                c.restore();
+            }
+
+            c.save();
+            c.translate(cx, cy);
+            c.rotate(Math.sin(t * 1.8) * 0.045);
+
+            if (isBoot) {
+                c.rotate(Math.sin(t * 2.2) * 0.12 - 0.15);
+                c.fillStyle = '#57534e';
+                c.strokeStyle = '#292524';
+                c.lineWidth = 3;
+                c.beginPath();
+                c.roundRect(-24, -42, 36, 56, 6);
+                c.roundRect(-24, 4, 62, 26, 10);
+                c.fill();
+                c.stroke();
+                c.fillStyle = '#78716c';
+                c.fillRect(-20, -34, 28, 8);
+            } else {
+                const tailWag = Math.sin(t * 7.5) * 14;
+                const finFlap = Math.sin(t * 9.0) * 0.32;
+
+                // Ekor mengibas
+                c.save();
+                c.translate(-48, 0);
+                c.beginPath();
+                c.moveTo(0, 0);
+                c.quadraticCurveTo(-22, -26 + tailWag * 0.5, -40, -32 + tailWag);
+                c.quadraticCurveTo(-26, 0 + tailWag * 0.6, -40, 32 + tailWag);
+                c.quadraticCurveTo(-22, 26 + tailWag * 0.5, 0, 0);
+                c.fillStyle = finColor;
+                c.fill();
+                c.restore();
+
+                // Sirip atas
+                c.save();
+                c.beginPath();
+                c.moveTo(-26, -24);
+                c.quadraticCurveTo(-2, -52 + Math.sin(t * 6) * 4, 26, -22);
+                c.fillStyle = finColor;
+                c.globalAlpha = 0.9;
+                c.fill();
+                c.restore();
+
+                // Sirip bawah
+                c.save();
+                c.beginPath();
+                c.moveTo(-28, 22);
+                c.quadraticCurveTo(-12, 42 - Math.sin(t * 6) * 3, 6, 24);
+                c.fillStyle = finColor;
+                c.globalAlpha = 0.85;
+                c.fill();
+                c.restore();
+
+                // Badan ikan
+                const grad = c.createLinearGradient(0, -32, 0, 32);
+                grad.addColorStop(0, bodyColor);
+                grad.addColorStop(0.65, bodyColor2);
+                grad.addColorStop(1, '#f8fafc');
+                c.beginPath();
+                c.ellipse(0, 0, 56, 30, 0, 0, Math.PI * 2);
+                c.fillStyle = grad;
+                c.fill();
+                c.lineWidth = 2.5;
+                c.strokeStyle = 'rgba(255,255,255,0.35)';
+                c.stroke();
+
+                // Pola sisik
+                c.save();
+                c.strokeStyle = 'rgba(255,255,255,0.22)';
+                c.lineWidth = 2;
+                for (let sx = -24; sx <= 16; sx += 14) {
+                    c.beginPath();
+                    c.arc(sx, 0, 12, -0.7, 0.7);
+                    c.stroke();
+                }
+                c.restore();
+
+                // Sirip samping
+                c.save();
+                c.translate(10, 8);
+                c.rotate(-0.3 + finFlap);
+                c.beginPath();
+                c.moveTo(0, 0);
+                c.quadraticCurveTo(-18, 12, -26, 24);
+                c.quadraticCurveTo(-4, 22, 4, 8);
+                c.closePath();
+                c.fillStyle = finColor;
+                c.globalAlpha = 0.85;
+                c.fill();
+                c.restore();
+
+                // Insang
+                c.beginPath();
+                c.arc(22, 0, 18, 2.35, 3.93);
+                c.strokeStyle = 'rgba(15, 23, 42, 0.4)';
+                c.lineWidth = 2.2;
+                c.stroke();
+
+                // Mata
+                c.beginPath();
+                c.arc(36, -7, 6.5, 0, Math.PI * 2);
+                c.fillStyle = '#ffffff';
+                c.fill();
+                c.beginPath();
+                c.arc(38, -7, 3.4, 0, Math.PI * 2);
+                c.fillStyle = '#0f172a';
+                c.fill();
+                c.beginPath();
+                c.arc(39.2, -8.4, 1.3, 0, Math.PI * 2);
+                c.fillStyle = '#ffffff';
+                c.fill();
+
+                // Mulut
+                c.beginPath();
+                c.moveTo(54, 4);
+                c.quadraticCurveTo(47, 9, 43, 6);
+                c.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+                c.lineWidth = 2;
+                c.stroke();
+            }
+
+            c.restore();
+            previewAnimId = requestAnimationFrame(drawAnimatedPreviewFish);
+        }
+
+        function showCatchPreview(fish, caughtWeight = null, caughtPrice = null) {
+            const [minW, maxW] = computeWeightRange(fish);
+            const weight = caughtWeight !== null
+                ? parseFloat(Number(caughtWeight).toFixed(2))
+                : parseFloat((minW + Math.random() * (maxW - minW)).toFixed(2));
+            const basePrice = fish.price || fish.value || 15;
+            const avgW = (minW + maxW) / 2;
+            const finalPrice = caughtPrice !== null
+                ? caughtPrice
+                : Math.max(5, Math.round(basePrice * (0.75 + (weight / avgW) * 0.45)));
+
+            // Cek & simpan rekor berat per jenis ikan
+            const prevBest = fishRecords[fish.name] || 0;
+            const isNewRecord = weight > prevBest;
+            if (isNewRecord) {
+                fishRecords[fish.name] = weight;
+                localStorage.setItem('pemancingSenjaRecords', JSON.stringify(fishRecords));
+            }
+
+            const rarity = fish.rarity || 'Umum';
+            previewItem = { ...fish, rarity, weight, price: finalPrice };
+
+            catchFishNameEl.textContent = fish.name;
+            catchFishWeightEl.textContent = `${weight.toFixed(2)} kg`;
+            catchFishPriceEl.textContent = finalPrice;
+
+            catchRarityBadgeEl.textContent = rarity;
+            catchRarityBadgeEl.className = `px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border ${getRarityStyle(rarity)}`;
+
+            if (isNewRecord) {
+                catchRecordBadgeEl.classList.remove('hidden');
+            } else {
+                catchRecordBadgeEl.classList.add('hidden');
+            }
+
+            initPreviewParticles(rarity);
+            catchPreviewModal.classList.remove('hidden');
+
+            if (previewAnimId) cancelAnimationFrame(previewAnimId);
+            previewAnimId = requestAnimationFrame(drawAnimatedPreviewFish);
+        }
+
+        function closeCatchPreview() {
+            catchPreviewModal.classList.add('hidden');
+            if (previewAnimId) {
+                cancelAnimationFrame(previewAnimId);
+                previewAnimId = null;
+            }
+            previewItem = null;
+        }
+
+        closeCatchPreviewBtn.addEventListener('click', closeCatchPreview);
+
+        /**
+         * INISIALISASI CANVAS, STATE, AUDIO & PROGRESS
+         */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const floatingLayer = document.getElementById('floatingLayer');
+        const startScreen = document.getElementById('startScreen');
+        const hud = document.getElementById('hud');
+        const statusBanner = document.getElementById('statusBanner');
+        const statusText = document.getElementById('statusText');
+        const statusDot = document.getElementById('statusDot');
+        const catchToast = document.getElementById('catchToast');
+
+        let W = window.innerWidth;
+        let H = window.innerHeight;
+        let waterY = H * 0.56;
+        let dockRightX = Math.min(260, W * 0.34);
+        let time = 0;
+
+        let state = 'menu'; // menu, idle, charging, casting, waiting, bite, reeling, catching
+        let isHolding = false;
+        let castPower = 0.08;
+        let castDir = 1;
+        let rodBend = 0;
+        let biteTimer = 0;
+        let tension = 0.3;
+        let reelProgress = 0;
+        let fishPullTimer = 1;
+        let fishPulling = false;
+        let hookedFish = null;
+        let catchAnim = { t: 0, sx: 0, sy: 0, fish: null, weight: 0 };
+
+        const bobber = { x: 0, y: 0, vx: 0, vy: 0, targetX: 0, hookDepth: 0, bobOffset: 0, submerged: 0 };
+
+        const clouds = [];
+        const stars = [];
+        const raindrops = [];
+        const bubbles = [];
+        const seaweeds = [];
+        const splashes = [];
+        const ripples = [];
+        const fishes = [];
+        let lightningAlpha = 0;
+        let lightningTimer = 3.5;
+
+        const player = JSON.parse(localStorage.getItem('pemancingSenjaProgress') || 'null') || {
+            coins: 0,
+            catches: 0,
+            activeBait: 'cacing',
+            baitInv: { pelet: 0, udang: 0 },
+            collection: {}
+        };
+
+        function saveProgress() {
+            try {
+                localStorage.setItem('pemancingSenjaProgress', JSON.stringify(player));
+            } catch (e) {}
+        }
+
+        function updateHUD() {
+            document.getElementById('hudCoins').textContent = player.coins;
+            document.getElementById('hudCatches').textContent = player.catches;
+            const b = BAIT_SHOP.find(x => x.id === player.activeBait) || BAIT_SHOP[0];
+            document.getElementById('hudBaitIcon').textContent = b.icon;
+            document.getElementById('hudBaitQty').textContent = b.id === 'cacing' ? '∞' : (player.baitInv[b.id] || 0);
+        }
+
+        const sfx = {
+            ctx: null,
+            muted: false,
+            lastTick: 0,
+            init() {
+                if (!this.ctx) {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (AC) this.ctx = new AC();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+            },
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            },
+            beep(freq, dur, type = 'sine', vol = 0.08, endFreq = null) {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                if (endFreq !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+                gain.gain.setValueAtTime(vol, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + dur);
+            },
+            playWhoosh() { this.beep(260, 0.22, 'triangle', 0.06, 90); },
+            playSplash(p = 1) { this.beep(180 * p, 0.16, 'sine', 0.09, 65); },
+            playStrike() {
+                this.beep(520, 0.12, 'triangle', 0.11, 780);
+                setTimeout(() => this.beep(780, 0.16, 'triangle', 0.1, 1040), 70);
+            },
+            playCatch() {
+                this.beep(523.25, 0.14, 'sine', 0.1);
+                setTimeout(() => this.beep(659.25, 0.14, 'sine', 0.1), 110);
+                setTimeout(() => this.beep(783.99, 0.28, 'sine', 0.12), 220);
+            },
+            playSnap() { this.beep(150, 0.25, 'sawtooth', 0.08, 45); },
+            playReelTick(t) {
+                const now = performance.now();
+                if (now - this.lastTick < 95) return;
+                this.lastTick = now;
+                this.beep(240 + t * 280, 0.04, 'square', 0.025);
+            },
+            playThunder() {
+                this.beep(75, 0.65, 'sawtooth', 0.06, 32);
+            }
+        };
+
+        function initEnvironment() {
+            clouds.length = 0;
+            for (let i = 0; i < 8; i++) {
+                clouds.push({
+                    x: Math.random() * W,
+                    y: 35 + Math.random() * (waterY * 0.48),
+                    w: 110 + Math.random() * 150,
+                    h: 34 + Math.random() * 28,
+                    speed: 6 + Math.random() * 12,
+                    alpha: 0.18 + Math.random() * 0.2
+                });
+            }
+            stars.length = 0;
+            for (let i = 0; i < 65; i++) {
+                stars.push({
+                    x: Math.random() * W,
+                    y: Math.random() * (waterY * 0.72),
+                    r: 0.8 + Math.random() * 1.8,
+                    twinkle: Math.random() * Math.PI * 2
+                });
+            }
+            raindrops.length = 0;
+            for (let i = 0; i < 140; i++) {
+                raindrops.push({
+                    x: Math.random() * W,
+                    y: Math.random() * H,
+                    len: 12 + Math.random() * 16,
+                    speed: 420 + Math.random() * 260
+                });
+            }
+            bubbles.length = 0;
+            for (let i = 0; i < 24; i++) {
+                bubbles.push({
+                    x: dockRightX + Math.random() * Math.max(100, W - dockRightX),
+                    y: waterY + Math.random() * (H - waterY),
+                    r: 1.5 + Math.random() * 3.5,
+                    speed: 14 + Math.random() * 22,
+                    wobble: Math.random() * Math.PI * 2
+                });
+            }
+            seaweeds.length = 0;
+            for (let x = dockRightX + 35; x < W - 20; x += 48 + Math.random() * 55) {
+                seaweeds.push({
+                    x,
+                    h: 45 + Math.random() * 75,
+                    phase: Math.random() * Math.PI * 2,
+                    hue: 145 + Math.random() * 30
+                });
+            }
+            if (fishes.length === 0) {
+                for (let i = 0; i < 9; i++) spawnFish(true);
+            }
+        }
+
+        function resize() {
+            const dpr = window.devicePixelRatio || 1;
+            W = window.innerWidth;
+            H = window.innerHeight;
+            canvas.width = Math.round(W * dpr);
+            canvas.height = Math.round(H * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            waterY = H * 0.56;
+            dockRightX = Math.min(260, Math.max(150, W * 0.3));
+            initEnvironment();
+        }
+
+        function pickFishType() {
+            const bait = BAIT_SHOP.find(b => b.id === player.activeBait) || BAIT_SHOP[0];
+            // Bonus peluang ikan langka saat hujan atau badai petir
+            const weatherBoost = (ambiance.weather === 'badai') ? 0.85 : (ambiance.weather === 'hujan' ? 0.45 : 0);
+            const totalBoost = bait.rareBoost + weatherBoost;
+
+            const weighted = FISH_TYPES.map(f => {
+                let w = f.chance;
+                if (f.rarity === 'Langka' || f.rarity === 'Legendaris') w *= (1 + totalBoost);
+                if (f.rarity === 'Unik' && weatherBoost > 0) w *= (1 + weatherBoost * 0.35);
+                if (f.rarity === 'Sampah' && totalBoost > 0) w *= 0.35;
+                return { f, w };
+            });
+            const sum = weighted.reduce((a, b) => a + b.w, 0);
+            let r = Math.random() * sum;
+            for (const item of weighted) {
+                r -= item.w;
+                if (r <= 0) return item.f;
+            }
+            return FISH_TYPES[0];
+        }
+
+        function spawnFish(randomX = false) {
+            const type = pickFishType();
+            const dir = Math.random() < 0.5 ? 1 : -1;
+            const waterDepth = H - waterY - 35;
+            const y = waterY + 35 + waterDepth * (type.depthMin + Math.random() * (type.depthMax - type.depthMin));
+            const x = randomX
+                ? dockRightX + 60 + Math.random() * Math.max(100, W - dockRightX - 120)
+                : (dir === 1 ? dockRightX - 40 : W + 50);
+
+            fishes.push({
+                type,
+                x, y,
+                baseY: y,
+                dir,
+                speed: type.speed * (0.85 + Math.random() * 0.3),
+                tailPhase: Math.random() * Math.PI * 2,
+                size: type.scale * (0.85 + Math.random() * 0.35),
+                weight: +(type.minW + Math.random() * (type.maxW - type.minW)).toFixed(2),
+                interested: false
+            });
+        }
+
+        function addSplash(x, y, power = 1) {
+            const count = Math.floor(8 + power * 10);
+            for (let i = 0; i < count; i++) {
+                splashes.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 140 * power,
+                    vy: -(75 + Math.random() * 145) * power,
+                    r: 2 + Math.random() * 3.5 * Math.min(1.4, power),
+                    life: 1
+                });
+            }
+            ripples.push({ x, y, r: 8, maxR: 45 + power * 55, life: 1 });
+        }
+
+        function showFloatText(text, x, y, color = '#fde68a') {
+            const el = document.createElement('div');
+            el.textContent = text;
+            el.className = 'fixed font-extrabold text-lg sm:text-xl drop-shadow-lg animate-float-up';
+            el.style.left = `${x}px`;
+            el.style.top = `${y}px`;
+            el.style.color = color;
+            floatingLayer.appendChild(el);
+            setTimeout(() => el.remove(), 1350);
+        }
+
+        function showCatchToast(fishType, weight, earned) {
+            document.getElementById('toastIcon').textContent = fishType.icon;
+            document.getElementById('toastRarity').textContent = fishType.rarity;
+            document.getElementById('toastName').textContent = fishType.name;
+            document.getElementById('toastMeta').textContent = `${weight} kg • +${earned} Koin`;
+            catchToast.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => catchToast.classList.add('hidden'), 2800);
+        }
+
+        function setStatus(text, dotColor = 'bg-amber-400') {
+            statusText.textContent = text;
+            statusDot.className = `w-2.5 h-2.5 rounded-full ${dotColor} animate-pulse shrink-0`;
+        }
+
+        function getRodTip() {
+            const baseX = dockRightX - 58;
+            const baseY = waterY - 46;
+            const rodLen = 108;
+            const bendOffsetY = rodBend * 48;
+            const bendOffsetX = rodBend * 14;
+            return {
+                baseX, baseY,
+                ctrlX: baseX + rodLen * 0.55,
+                ctrlY: baseY - rodLen * 0.58 + bendOffsetY * 0.3,
+                tipX: baseX + rodLen * 0.96 + bendOffsetX,
+                tipY: baseY - rodLen * 0.56 + bendOffsetY
+            };
+        }
+
+        /**
+         * KONTROL INPUT (MOUSE, SENTUH, SPASI)
+         */
+        function handleActionStart() {
+            if (state === 'menu') return;
+            if (!catchPreviewModal.classList.contains('hidden')) return;
+            sfx.init();
+            isHolding = true;
+
+            if (state === 'idle') {
+                state = 'charging';
+                castPower = 0.08;
+                castDir = 1;
+                setStatus('Lepas pada kekuatan yang diinginkan!', 'bg-orange-400');
+            } else if (state === 'waiting') {
+                state = 'idle';
+                setStatus('Tahan layar atau Spasi untuk melempar kail', 'bg-amber-400');
+            } else if (state === 'bite') {
+                triggerStrike();
+            }
+        }
+
+        function handleActionEnd() {
+            if (!isHolding) return;
+            isHolding = false;
+
+            if (state === 'charging') {
+                launchCast();
+            }
+        }
+
+        function launchCast() {
+            const tip = getRodTip();
+            const minX = dockRightX + 95;
+            const maxX = W - 65;
+            const targetX = minX + (maxX - minX) * castPower;
+
+            bobber.x = tip.tipX;
+            bobber.y = tip.tipY;
+            bobber.targetX = targetX;
+            const flightTime = 0.65 + castPower * 0.45;
+            bobber.vx = (targetX - bobber.x) / flightTime;
+            bobber.vy = (waterY - bobber.y - 0.5 * 520 * flightTime * flightTime) / flightTime;
+            bobber.hookDepth = 0;
+            bobber.submerged = 0;
+
+            state = 'casting';
+            rodBend = -0.35;
+            sfx.playWhoosh();
+            setStatus('Kail meluncur ke air...', 'bg-sky-400');
+        }
+
+        function triggerStrike() {
+            state = 'reeling';
+            tension = 0.34;
+            reelProgress = 0.05;
+            fishPullTimer = 0.8 + Math.random() * 1.1;
+            fishPulling = true;
+
+            if (!hookedFish) {
+                const t = pickFishType();
+                hookedFish = {
+                    type: t,
+                    x: bobber.x,
+                    y: waterY + 55,
+                    dir: -1,
+                    size: t.scale,
+                    weight: +(t.minW + Math.random() * (t.maxW - t.minW)).toFixed(2),
+                    tailPhase: 0
+                };
+            }
+            sfx.playStrike();
+            addSplash(bobber.x, waterY, 1.35);
+            showFloatText('STRIKE! ❗', bobber.x, waterY - 40, '#fb923c');
+            setStatus('Tahan untuk menggulung • Jaga Tension Bar!', 'bg-rose-400');
+        }
+
+        function consumeBait() {
+            if (player.activeBait !== 'cacing') {
+                player.baitInv[player.activeBait] = Math.max(0, (player.baitInv[player.activeBait] || 0) - 1);
+                if (player.baitInv[player.activeBait] === 0) {
+                    player.activeBait = 'cacing';
+                }
+                updateHUD();
+                saveProgress();
+            }
+        }
+
+        canvas.addEventListener('mousedown', (e) => { if (e.button === 0) handleActionStart(); });
+        window.addEventListener('mouseup', handleActionEnd);
+        canvas.addEventListener('touchstart', (e) => { e.preventDefault(); handleActionStart(); }, { passive: false });
+        window.addEventListener('touchend', handleActionEnd);
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && !e.repeat) {
+                e.preventDefault();
+                handleActionStart();
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                handleActionEnd();
+            }
+        });
+
+        /**
+         * LOGIKA UPDATE FISIKA & PERMAINAN
+         */
+        function update(dt) {
+            time += dt;
+
+            // Awan bergerak
+            const cloudSpeedMul = ambiance.weather === 'badai' ? 2.6 : (ambiance.weather === 'hujan' ? 1.8 : 1);
+            for (const c of clouds) {
+                c.x += c.speed * cloudSpeedMul * dt;
+                if (c.x - c.w > W) c.x = -c.w;
+            }
+
+            // Hujan & Riak air hujan
+            if (ambiance.weather === 'hujan' || ambiance.weather === 'badai') {
+                const rainCount = ambiance.weather === 'badai' ? raindrops.length : Math.floor(raindrops.length * 0.6);
+                const windX = ambiance.weather === 'badai' ? -180 : -65;
+                for (let i = 0; i < rainCount; i++) {
+                    const d = raindrops[i];
+                    d.x += windX * dt;
+                    d.y += d.speed * dt;
+                    if (d.y > waterY + Math.random() * 14) {
+                        if (Math.random() < 0.08) {
+                            ripples.push({ x: d.x, y: waterY, r: 2, maxR: 18 + Math.random() * 16, life: 0.55 });
+                        }
+                        d.y = -20 - Math.random() * 120;
+                        d.x = Math.random() * (W + 180);
+                    }
+                    if (d.x < -40) d.x = W + 20;
+                }
+            }
+
+            // Petir saat badai
+            if (ambiance.weather === 'badai') {
+                lightningTimer -= dt;
+                if (lightningTimer <= 0) {
+                    lightningAlpha = 0.85;
+                    lightningTimer = 3.2 + Math.random() * 5.0;
+                    sfx.playThunder();
+                }
+            }
+            if (lightningAlpha > 0) {
+                lightningAlpha = Math.max(0, lightningAlpha - dt * 2.4);
+            }
+
+            // Gelembung bawah air
+            for (const b of bubbles) {
+                b.y -= b.speed * dt;
+                b.x += Math.sin(time * 2 + b.wobble) * 8 * dt;
+                if (b.y < waterY + 5) {
+                    b.y = H - 10;
+                    b.x = dockRightX + Math.random() * (W - dockRightX);
+                }
+            }
+
+            // Ripples & Splashes
+            for (let i = ripples.length - 1; i >= 0; i--) {
+                const r = ripples[i];
+                r.r += 48 * dt;
+                r.life -= dt * 1.1;
+                if (r.life <= 0) ripples.splice(i, 1);
+            }
+            for (let i = splashes.length - 1; i >= 0; i--) {
+                const s = splashes[i];
+                s.vy += 420 * dt;
+                s.x += s.vx * dt;
+                s.y += s.vy * dt;
+                s.life -= dt * 1.4;
+                if (s.life <= 0) splashes.splice(i, 1);
+            }
+
+            // Ikan berenang di bawah air
+            const bait = BAIT_SHOP.find(b => b.id === player.activeBait) || BAIT_SHOP[0];
+            for (let i = fishes.length - 1; i >= 0; i--) {
+                const f = fishes[i];
+                f.tailPhase += dt * (f.interested ? 12 : 6);
+
+                if (state === 'waiting' && !hookedFish) {
+                    const hookX = bobber.x;
+                    const hookY = waterY + bobber.hookDepth;
+                    const dist = Math.hypot(hookX - f.x, hookY - f.y);
+                    if (dist < 170) {
+                        f.interested = true;
+                        const ang = Math.atan2(hookY - f.y, hookX - f.x);
+                        f.dir = Math.cos(ang) >= 0 ? 1 : -1;
+                        f.x += Math.cos(ang) * f.speed * 1.45 * bait.biteSpeed * dt;
+                        f.y += Math.sin(ang) * f.speed * 1.2 * dt;
+
+                        if (dist < 24) {
+                            hookedFish = { ...f };
+                            fishes.splice(i, 1);
+                            spawnFish(false);
+                            state = 'bite';
+                            biteTimer = 1.65;
+                            bobber.submerged = 1;
+                            sfx.playStrike();
+                            addSplash(bobber.x, waterY, 1.1);
+                            setStatus('CEPAT! Klik atau tekan Spasi untuk STRIKE!', 'bg-amber-300');
+                            continue;
+                        }
+                    } else {
+                        f.interested = false;
+                    }
+                } else {
+                    f.interested = false;
+                }
+
+                if (!f.interested) {
+                    f.x += f.dir * f.speed * dt;
+                    f.y = f.baseY + Math.sin(time * 1.6 + f.tailPhase * 0.2) * 9;
+                }
+
+                if (f.x < dockRightX - 90 || f.x > W + 110) {
+                    fishes.splice(i, 1);
+                    spawnFish(false);
+                }
+            }
+
+            // State Machine
+            if (state === 'idle') {
+                rodBend += (0 - rodBend) * 6 * dt;
+            } else if (state === 'charging') {
+                castPower += castDir * 0.95 * dt;
+                if (castPower >= 1) { castPower = 1; castDir = -1; }
+                if (castPower <= 0.08) { castPower = 0.08; castDir = 1; }
+                rodBend += (-0.28 * castPower - rodBend) * 10 * dt;
+            } else if (state === 'casting') {
+                bobber.vy += 520 * dt;
+                bobber.x += bobber.vx * dt;
+                bobber.y += bobber.vy * dt;
+                rodBend += (0.12 - rodBend) * 8 * dt;
+
+                if (bobber.y >= waterY) {
+                    bobber.y = waterY;
+                    bobber.vx = 0;
+                    bobber.vy = 0;
+                    bobber.hookDepth = 0;
+                    state = 'waiting';
+                    sfx.playSplash(0.9);
+                    addSplash(bobber.x, waterY, 0.95);
+                    setStatus('Menunggu ikan mendekati umpan...', 'bg-emerald-400');
+                }
+            } else if (state === 'waiting') {
+                rodBend += (0.04 - rodBend) * 5 * dt;
+                bobber.hookDepth = Math.min(115, bobber.hookDepth + 46 * dt);
+                bobber.bobOffset = Math.sin(time * 3.5) * 3;
+            } else if (state === 'bite') {
+                biteTimer -= dt;
+                rodBend += (0.35 + Math.sin(time * 32) * 0.08 - rodBend) * 12 * dt;
+                bobber.bobOffset = 10 + Math.sin(time * 28) * 5;
+                if (Math.random() < 0.25) ripples.push({ x: bobber.x, y: waterY, r: 5, maxR: 40, life: 0.8 });
+
+                if (biteTimer <= 0) {
+                    hookedFish = null;
+                    bobber.submerged = 0;
+                    state = 'idle';
+                    showFloatText('Ikan Lepas...', bobber.x, waterY - 25, '#cbd5e1');
+                    setStatus('Tahan layar atau Spasi untuk melempar kail', 'bg-amber-400');
+                }
+            } else if (state === 'reeling') {
+                const str = hookedFish ? hookedFish.type.strength : 1;
+                fishPullTimer -= dt;
+                if (fishPullTimer <= 0) {
+                    fishPulling = !fishPulling;
+                    fishPullTimer = fishPulling ? (0.7 + Math.random() * 1.1) : (0.9 + Math.random() * 1.0);
+                    if (fishPulling && hookedFish) {
+                        addSplash(bobber.x, waterY, 0.8);
+                    }
+                }
+
+                if (isHolding) {
+                    tension += (0.48 + (fishPulling ? 0.42 * str : 0.08)) * dt;
+                    reelProgress += (fishPulling ? 0.14 / str : 0.36) * dt;
+                    sfx.playReelTick(tension);
+                } else {
+                    tension -= 0.48 * dt;
+                    if (fishPulling) reelProgress -= 0.08 * str * dt;
+                }
+
+                tension = Math.max(0.05, Math.min(1.0, tension));
+                reelProgress = Math.max(0, Math.min(1.0, reelProgress));
+
+                const startX = dockRightX + 45;
+                bobber.x += (startX - bobber.x) * (isHolding ? 0.85 : 0.05) * dt;
+                if (hookedFish) {
+                    hookedFish.x = bobber.x + Math.sin(time * 18) * (fishPulling ? 18 : 6);
+                    hookedFish.y = waterY + 35 + (fishPulling ? Math.sin(time * 14) * 20 : 12);
+                    hookedFish.tailPhase += dt * 18;
+                }
+                rodBend += ((0.25 + tension * 0.65) - rodBend) * 10 * dt;
+
+                if (tension >= 0.99) {
+                    sfx.playSnap();
+                    consumeBait();
+                    showFloatText('Tali Putus! 💔', bobber.x, waterY - 35, '#fb7185');
+                    hookedFish = null;
+                    state = 'idle';
+                    setStatus('Tension terlalu tinggi! Coba lagi', 'bg-rose-400');
+                } else if (reelProgress >= 1.0) {
+                    const f = hookedFish;
+                    catchAnim = {
+                        t: 0,
+                        sx: bobber.x,
+                        sy: waterY + 15,
+                        fish: f.type,
+                        weight: f.weight
+                    };
+                    sfx.playSplash(1.4);
+                    sfx.playCatch();
+                    addSplash(bobber.x, waterY, 1.5);
+                    hookedFish = null;
+                    state = 'catching';
+                }
+            } else if (state === 'catching') {
+                catchAnim.t += dt * 1.45;
+                rodBend += (0.05 - rodBend) * 8 * dt;
+                if (catchAnim.t >= 1) {
+                    const ft = catchAnim.fish;
+                    const earned = Math.max(4, Math.round(ft.value * (0.75 + catchAnim.weight / Math.max(1, ft.maxW))));
+                    player.coins += earned;
+                    player.catches += 1;
+                    const prev = player.collection[ft.id] || { count: 0, bestW: 0 };
+                    player.collection[ft.id] = {
+                        count: prev.count + 1,
+                        bestW: Math.max(prev.bestW, catchAnim.weight)
+                    };
+                    consumeBait();
+                    updateHUD();
+                    saveProgress();
+                    showFloatText(`+${earned} Koin`, dockRightX - 30, waterY - 125, '#fde047');
+                    showCatchToast(ft, catchAnim.weight, earned);
+                    showCatchPreview(ft, catchAnim.weight, earned);
+                    state = 'idle';
+                    setStatus('Tahan layar atau Spasi untuk melempar lagi', 'bg-amber-400');
+                }
+            }
+        }
+
+        /**
+         * RENDERING PEMANDANGAN DINAMIS (TEMPAT, WAKTU, CUACA)
+         */
+        function getSkyPalette() {
+            const palettes = {
+                pagi: ['#38bdf8', '#7dd3fc', '#bae6fd', '#fed7aa', '#fef3c7'],
+                siang: ['#0284c7', '#0ea5e9', '#38bdf8', '#7dd3fc', '#bae6fd'],
+                senja: ['#1e1333', '#4a2040', '#a63c48', '#e6783e', '#fbd37a'],
+                malam: ['#020617', '#0f172a', '#1e1b4b', '#1e293b', '#334155']
+            };
+            return palettes[ambiance.timeOfDay] || palettes.senja;
+        }
+
+        function drawSky() {
+            const p = getSkyPalette();
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, waterY);
+            skyGrad.addColorStop(0, p[0]);
+            skyGrad.addColorStop(0.28, p[1]);
+            skyGrad.addColorStop(0.58, p[2]);
+            skyGrad.addColorStop(0.82, p[3]);
+            skyGrad.addColorStop(1, p[4]);
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, W, waterY);
+
+            // Lapisan mendung / gelap saat berawan, hujan, atau badai
+            if (ambiance.weather === 'berawan') {
+                ctx.fillStyle = 'rgba(30, 41, 59, 0.28)';
+                ctx.fillRect(0, 0, W, waterY);
+            } else if (ambiance.weather === 'hujan') {
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+                ctx.fillRect(0, 0, W, waterY);
+            } else if (ambiance.weather === 'badai') {
+                ctx.fillStyle = 'rgba(2, 6, 23, 0.65)';
+                ctx.fillRect(0, 0, W, waterY);
+            }
+
+            // Bintang saat malam (cerah/berawan)
+            if (ambiance.timeOfDay === 'malam' && (ambiance.weather === 'cerah' || ambiance.weather === 'berawan')) {
+                for (const st of stars) {
+                    const alpha = (ambiance.weather === 'berawan' ? 0.35 : 0.85) * (0.5 + 0.5 * Math.sin(time * 2.5 + st.twinkle));
+                    ctx.fillStyle = `rgba(255, 251, 235, ${alpha})`;
+                    ctx.beginPath();
+                    ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // Matahari / Bulan
+            const orbX = W * 0.66;
+            let orbY = waterY - 26;
+            if (ambiance.timeOfDay === 'pagi') orbY = waterY * 0.46;
+            if (ambiance.timeOfDay === 'siang') orbY = waterY * 0.25;
+            if (ambiance.timeOfDay === 'malam') orbY = waterY * 0.3;
+
+            const orbVisibility = ambiance.weather === 'badai' ? 0.25 : (ambiance.weather === 'hujan' ? 0.45 : 1);
+            ctx.save();
+            ctx.globalAlpha = orbVisibility;
+            if (ambiance.timeOfDay === 'malam') {
+                const moonGlow = ctx.createRadialGradient(orbX, orbY, 14, orbX, orbY, 130);
+                moonGlow.addColorStop(0, 'rgba(226, 232, 240, 0.9)');
+                moonGlow.addColorStop(0.35, 'rgba(148, 163, 184, 0.28)');
+                moonGlow.addColorStop(1, 'rgba(148, 163, 184, 0)');
+                ctx.fillStyle = moonGlow;
+                ctx.beginPath();
+                ctx.arc(orbX, orbY, 130, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#f8fafc';
+                ctx.beginPath();
+                ctx.arc(orbX, orbY, 32, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                const sunGlow = ctx.createRadialGradient(orbX, orbY, 18, orbX, orbY, 200);
+                sunGlow.addColorStop(0, 'rgba(255, 250, 215, 0.95)');
+                sunGlow.addColorStop(0.25, ambiance.timeOfDay === 'senja' ? 'rgba(255, 198, 102, 0.55)' : 'rgba(254, 240, 138, 0.45)');
+                sunGlow.addColorStop(1, 'rgba(249, 115, 22, 0)');
+                ctx.fillStyle = sunGlow;
+                ctx.beginPath();
+                ctx.arc(orbX, orbY, 200, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = ambiance.timeOfDay === 'siang' ? '#fef9c3' : '#fff5cf';
+                ctx.beginPath();
+                ctx.arc(orbX, orbY, ambiance.timeOfDay === 'siang' ? 38 : 44, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // Awan dinamis
+            const isStormy = ambiance.weather === 'hujan' || ambiance.weather === 'badai';
+            const cloudColor = isStormy
+                ? '71, 85, 105'
+                : (ambiance.timeOfDay === 'senja' ? '255, 190, 150' : (ambiance.timeOfDay === 'malam' ? '100, 116, 139' : '255, 255, 255'));
+            const cloudCount = ambiance.weather === 'cerah' ? 5 : clouds.length;
+            for (let i = 0; i < cloudCount; i++) {
+                const c = clouds[i];
+                const alpha = ambiance.weather === 'badai' ? 0.58 : (ambiance.weather === 'hujan' ? 0.45 : (ambiance.weather === 'berawan' ? 0.42 : c.alpha));
+                ctx.fillStyle = `rgba(${cloudColor}, ${alpha})`;
+                ctx.beginPath();
+                ctx.ellipse(c.x, c.y, c.w * 0.5, c.h * 0.45, 0, 0, Math.PI * 2);
+                ctx.ellipse(c.x - c.w * 0.25, c.y + 6, c.w * 0.35, c.h * 0.35, 0, 0, Math.PI * 2);
+                ctx.ellipse(c.x + c.w * 0.28, c.y + 5, c.w * 0.32, c.h * 0.36, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Latar Belakang Tempat: Danau / Pantai / Sungai
+            const isNight = ambiance.timeOfDay === 'malam';
+            const isSunset = ambiance.timeOfDay === 'senja';
+            if (ambiance.location === 'danau') {
+                // Pegunungan Lapis 1
+                ctx.fillStyle = isNight ? '#0f172a' : (isSunset ? '#3b1d36' : '#334155');
+                ctx.beginPath();
+                ctx.moveTo(0, waterY);
+                for (let x = 0; x <= W; x += 60) {
+                    const h = Math.sin(x * 0.0045 + 1.2) * 48 + Math.cos(x * 0.009) * 24 + 58;
+                    ctx.lineTo(x, waterY - Math.max(18, h));
+                }
+                ctx.lineTo(W, waterY);
+                ctx.closePath();
+                ctx.fill();
+
+                // Bukit Lapis 2
+                ctx.fillStyle = isNight ? '#020617' : (isSunset ? '#241226' : '#1e3a2f');
+                ctx.beginPath();
+                ctx.moveTo(0, waterY);
+                for (let x = 0; x <= W; x += 45) {
+                    const h = Math.sin(x * 0.0065 + 3.4) * 28 + Math.sin(x * 0.02) * 10 + 30;
+                    ctx.lineTo(x, waterY - Math.max(10, h));
+                }
+                ctx.lineTo(W, waterY);
+                ctx.closePath();
+                ctx.fill();
+            } else if (ambiance.location === 'pantai') {
+                // Pulau tropis jauh
+                ctx.fillStyle = isNight ? '#0f172a' : (isSunset ? '#4a2538' : '#15803d');
+                ctx.beginPath();
+                ctx.moveTo(W * 0.45, waterY);
+                ctx.quadraticCurveTo(W * 0.62, waterY - 56, W * 0.8, waterY);
+                ctx.closePath();
+                ctx.fill();
+
+                // Pohon kelapa kecil di pulau
+                const drawPalm = (px, py, scale) => {
+                    ctx.strokeStyle = isNight ? '#1e293b' : '#451a03';
+                    ctx.lineWidth = 4 * scale;
+                    ctx.beginPath();
+                    ctx.moveTo(px, py);
+                    ctx.quadraticCurveTo(px - 6 * scale, py - 22 * scale, px + 8 * scale, py - 42 * scale);
+                    ctx.stroke();
+                    ctx.fillStyle = isNight ? '#064e3b' : '#166534';
+                    for (let a = 0; a < 5; a++) {
+                        ctx.beginPath();
+                        ctx.ellipse(px + 8 * scale + Math.cos(a * 1.2) * 10 * scale, py - 42 * scale + Math.sin(a * 1.2) * 4 * scale, 12 * scale, 3.5 * scale, a * 0.8, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                };
+                drawPalm(W * 0.56, waterY - 22, 0.9);
+                drawPalm(W * 0.68, waterY - 18, 0.7);
+            } else if (ambiance.location === 'sungai') {
+                // Perbukitan hutan rimbun
+                ctx.fillStyle = isNight ? '#052e16' : (isSunset ? '#1f2e24' : '#14532d');
+                ctx.beginPath();
+                ctx.moveTo(0, waterY);
+                for (let x = 0; x <= W; x += 38) {
+                    const h = 38 + Math.sin(x * 0.012) * 20 + Math.cos(x * 0.03) * 14;
+                    ctx.lineTo(x, waterY - h);
+                }
+                ctx.lineTo(W, waterY);
+                ctx.closePath();
+                ctx.fill();
+
+                // Pohon pinus / rimba siluet
+                ctx.fillStyle = isNight ? '#021a0c' : (isSunset ? '#121f18' : '#064e3b');
+                for (let tx = 20; tx < W; tx += 54) {
+                    const th = 50 + (tx % 3) * 18;
+                    ctx.beginPath();
+                    ctx.moveTo(tx, waterY - th);
+                    ctx.lineTo(tx - 20, waterY - 8);
+                    ctx.lineTo(tx + 20, waterY - 8);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+            }
+
+            // Kilatan petir saat badai
+            if (lightningAlpha > 0) {
+                ctx.fillStyle = `rgba(241, 245, 249, ${lightningAlpha * 0.65})`;
+                ctx.fillRect(0, 0, W, H);
+            }
+        }
+
+        function drawWaterBackground() {
+            const waterGrad = ctx.createLinearGradient(0, waterY, 0, H);
+            if (ambiance.location === 'pantai') {
+                waterGrad.addColorStop(0, ambiance.timeOfDay === 'malam' ? '#0f172a' : '#0284c7');
+                waterGrad.addColorStop(0.35, ambiance.timeOfDay === 'malam' ? '#0c4a6e' : '#0369a1');
+                waterGrad.addColorStop(1, '#082f49');
+            } else if (ambiance.location === 'sungai') {
+                waterGrad.addColorStop(0, ambiance.timeOfDay === 'malam' ? '#064e3b' : '#0f766e');
+                waterGrad.addColorStop(0.4, ambiance.timeOfDay === 'malam' ? '#022c22' : '#115e59');
+                waterGrad.addColorStop(1, '#042f2e');
+            } else {
+                waterGrad.addColorStop(0, '#164e63');
+                waterGrad.addColorStop(0.28, '#0c3b50');
+                waterGrad.addColorStop(0.7, '#082738');
+                waterGrad.addColorStop(1, '#04141f');
+            }
+            ctx.fillStyle = waterGrad;
+            ctx.fillRect(0, waterY, W, H - waterY);
+
+            // Pantulan cahaya matahari / bulan
+            const sunX = W * 0.66;
+            const reflColor = ambiance.timeOfDay === 'malam' ? '226, 232, 240' : '255, 210, 130';
+            for (let i = 0; i < 16; i++) {
+                const ry = waterY + 5 + i * 7;
+                const rw = (95 - i * 4.5) + Math.sin(time * 2.8 + i) * 14;
+                const alpha = (ambiance.weather === 'badai' ? 0.1 : 0.34) - i * 0.02;
+                if (alpha <= 0) continue;
+                ctx.fillStyle = `rgba(${reflColor}, ${alpha})`;
+                ctx.fillRect(sunX - rw / 2 + Math.sin(time * 2 + i) * 6, ry, rw, 3);
+            }
+
+            // Caustics
+            ctx.save();
+            ctx.globalAlpha = ambiance.timeOfDay === 'malam' ? 0.035 : 0.07;
+            for (let i = 0; i < 6; i++) {
+                const rx = dockRightX + 90 + i * ((W - dockRightX) / 5);
+                ctx.fillStyle = ambiance.timeOfDay === 'malam' ? '#bae6fd' : '#fde68a';
+                ctx.beginPath();
+                ctx.moveTo(rx, waterY);
+                ctx.lineTo(rx - 45 + Math.sin(time + i) * 15, H);
+                ctx.lineTo(rx + 45 + Math.sin(time + i) * 15, H);
+                ctx.closePath();
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // Dasar pasir / lumpur
+            ctx.fillStyle = ambiance.location === 'pantai' ? '#3f301d' : '#071b24';
+            ctx.beginPath();
+            ctx.moveTo(0, H);
+            ctx.lineTo(0, H - 28);
+            for (let x = 0; x <= W; x += 40) {
+                ctx.lineTo(x, H - 22 - Math.sin(x * 0.015) * 9);
+            }
+            ctx.lineTo(W, H);
+            ctx.closePath();
+            ctx.fill();
+
+            // Rumput laut bergoyang
+            for (const sw of seaweeds) {
+                ctx.strokeStyle = `hsla(${sw.hue}, 42%, 30%, 0.78)`;
+                ctx.lineWidth = 4;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                const baseX = sw.x;
+                const baseY = H - 18;
+                const sway = Math.sin(time * 1.8 + sw.phase) * 14;
+                ctx.moveTo(baseX, baseY);
+                ctx.quadraticCurveTo(baseX + sway * 0.6, baseY - sw.h * 0.5, baseX + sway, baseY - sw.h);
+                ctx.stroke();
+            }
+
+            // Gelembung naik
+            ctx.fillStyle = 'rgba(200, 240, 255, 0.35)';
+            for (const b of bubbles) {
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function drawRainOverlay() {
+            if (ambiance.weather !== 'hujan' && ambiance.weather !== 'badai') return;
+            const rainCount = ambiance.weather === 'badai' ? raindrops.length : Math.floor(raindrops.length * 0.6);
+            const slant = ambiance.weather === 'badai' ? -7 : -3;
+            ctx.save();
+            ctx.strokeStyle = ambiance.weather === 'badai'
+                ? 'rgba(203, 213, 225, 0.55)'
+                : 'rgba(186, 230, 253, 0.42)';
+            ctx.lineWidth = ambiance.weather === 'badai' ? 1.8 : 1.2;
+            ctx.beginPath();
+            for (let i = 0; i < rainCount; i++) {
+                const d = raindrops[i];
+                ctx.moveTo(d.x, d.y);
+                ctx.lineTo(d.x + slant, d.y + d.len);
+            }
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawSurfaceWaves() {
+            ctx.strokeStyle = 'rgba(255, 224, 165, 0.65)';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            const waveAmp = ambiance.weather === 'badai' ? 5.5 : 3;
+            for (let x = 0; x <= W; x += 12) {
+                const wy = waterY + Math.sin(x * 0.025 + time * 2.4) * waveAmp;
+                if (x === 0) ctx.moveTo(x, wy);
+                else ctx.lineTo(x, wy);
+            }
+            ctx.stroke();
+
+            for (const r of ripples) {
+                ctx.strokeStyle = `rgba(255, 235, 195, ${r.life * 0.65})`;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.ellipse(r.x, waterY + 1, r.r, r.r * 0.2, 0, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            ctx.fillStyle = 'rgba(240, 249, 255, 0.9)';
+            for (const s of splashes) {
+                ctx.globalAlpha = Math.max(0, s.life);
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        function drawDockAndAngler() {
+            const deckY = waterY - 26;
+
+            if (ambiance.location === 'pantai') {
+                // Pasir pantai di sisi kiri
+                ctx.fillStyle = '#c2a878';
+                ctx.beginPath();
+                ctx.moveTo(0, deckY - 6);
+                ctx.lineTo(dockRightX - 42, deckY + 4);
+                ctx.lineTo(dockRightX + 12, H);
+                ctx.lineTo(0, H);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // Tiang penyangga dermaga ke dasar air
+            ctx.fillStyle = '#3b2416';
+            for (let px = 28; px <= dockRightX - 18; px += 76) {
+                ctx.fillRect(px, deckY + 8, 16, H - deckY);
+                ctx.fillStyle = '#26160c';
+                ctx.fillRect(px + 10, deckY + 8, 6, H - deckY);
+                ctx.fillStyle = '#3b2416';
+            }
+
+            // Papan dermaga kayu
+            ctx.fillStyle = '#5c3822';
+            ctx.fillRect(0, deckY, dockRightX, 14);
+            ctx.fillStyle = '#7c4d30';
+            ctx.fillRect(0, deckY, dockRightX, 5);
+
+            // Lentera kecil hangat di ujung dermaga (lebih terang di malam/badai)
+            const lampX = dockRightX - 12;
+            const lampY = deckY - 24;
+            const glowR = (ambiance.timeOfDay === 'malam' || ambiance.weather === 'badai') ? 85 : 52;
+            const lampGlow = ctx.createRadialGradient(lampX, lampY, 2, lampX, lampY, glowR);
+            lampGlow.addColorStop(0, 'rgba(255, 220, 120, 0.85)');
+            lampGlow.addColorStop(1, 'rgba(255, 160, 50, 0)');
+            ctx.fillStyle = lampGlow;
+            ctx.beginPath();
+            ctx.arc(lampX, lampY, glowR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#271711';
+            ctx.fillRect(lampX - 2, deckY - 20, 4, 20);
+            ctx.fillStyle = '#fde68a';
+            ctx.beginPath();
+            ctx.arc(lampX, lampY + 2, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Karakter Pemancing duduk santai
+            const px = dockRightX - 72;
+            const py = deckY;
+
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 9;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(px + 8, py - 2);
+            ctx.lineTo(px + 22, py + 8);
+            ctx.lineTo(px + 24, py + 24);
+            ctx.stroke();
+
+            ctx.fillStyle = '#b45309';
+            ctx.beginPath();
+            ctx.roundRect(px - 10, py - 38, 24, 34, 8);
+            ctx.fill();
+
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 7;
+            ctx.beginPath();
+            ctx.moveTo(px + 8, py - 28);
+            ctx.lineTo(px + 24, py - 20);
+            ctx.stroke();
+
+            ctx.fillStyle = '#f5cfa0';
+            ctx.beginPath();
+            ctx.arc(px + 3, py - 48, 11, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#3f2e21';
+            ctx.beginPath();
+            ctx.ellipse(px + 3, py - 54, 18, 5, -0.08, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(px + 2, py - 56, 10, Math.PI, 0);
+            ctx.fill();
+
+            const rod = getRodTip();
+            ctx.strokeStyle = '#e7e5e4';
+            ctx.lineWidth = 3.5;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(rod.baseX, rod.baseY);
+            ctx.quadraticCurveTo(rod.ctrlX, rod.ctrlY, rod.tipX, rod.tipY);
+            ctx.stroke();
+        }
+
+        function drawFishShape(f, x, y, angle = 0) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(angle);
+            ctx.scale(f.dir * f.size, f.size);
+
+            if (f.type.id === 'boot') {
+                ctx.fillStyle = f.type.color1;
+                ctx.beginPath();
+                ctx.roundRect(-10, -10, 14, 18, 3);
+                ctx.fill();
+                ctx.fillStyle = f.type.color2;
+                ctx.beginPath();
+                ctx.roundRect(-10, 2, 24, 9, 4);
+                ctx.fill();
+                ctx.restore();
+                return;
+            }
+
+            const wag = Math.sin(f.tailPhase) * 5;
+            ctx.fillStyle = f.type.fin;
+            ctx.beginPath();
+            ctx.moveTo(-14, 0);
+            ctx.lineTo(-27, -10 + wag);
+            ctx.lineTo(-24, 0 + wag * 0.4);
+            ctx.lineTo(-27, 10 + wag);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = f.type.fin;
+            ctx.beginPath();
+            ctx.moveTo(-6, -8);
+            ctx.lineTo(2, -16);
+            ctx.lineTo(8, -7);
+            ctx.closePath();
+            ctx.fill();
+
+            const g = ctx.createLinearGradient(-15, -10, 16, 10);
+            g.addColorStop(0, f.type.color1);
+            g.addColorStop(1, f.type.color2);
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 17, 10, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(10, -2.5, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(10.8, -3.2, 0.8, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawFishingLineAndBobber() {
+            const rod = getRodTip();
+            if (state === 'idle' || state === 'charging') {
+                ctx.strokeStyle = 'rgba(255, 250, 240, 0.7)';
+                ctx.lineWidth = 1.4;
+                ctx.beginPath();
+                ctx.moveTo(rod.tipX, rod.tipY);
+                ctx.lineTo(rod.tipX + 4, rod.tipY + 34);
+                ctx.stroke();
+                return;
+            }
+
+            if (state === 'catching') return;
+
+            const by = bobber.y + (state === 'waiting' || state === 'bite' ? bobber.bobOffset : 0);
+
+            ctx.strokeStyle = state === 'reeling' && tension > 0.78
+                ? 'rgba(251, 113, 133, 0.95)'
+                : 'rgba(255, 250, 240, 0.85)';
+            ctx.lineWidth = state === 'reeling' ? 1.9 : 1.4;
+            ctx.beginPath();
+            ctx.moveTo(rod.tipX, rod.tipY);
+            const sag = state === 'reeling' ? 4 : 38;
+            ctx.quadraticCurveTo((rod.tipX + bobber.x) / 2, Math.max(rod.tipY, by) + sag, bobber.x, by);
+            ctx.stroke();
+
+            if (state === 'waiting' || state === 'bite' || state === 'reeling') {
+                const hookY = state === 'reeling' && hookedFish ? hookedFish.y : (waterY + bobber.hookDepth);
+                const hookX = state === 'reeling' && hookedFish ? hookedFish.x : bobber.x;
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.moveTo(bobber.x, by + 6);
+                ctx.lineTo(hookX, hookY);
+                ctx.stroke();
+
+                if (state !== 'reeling') {
+                    ctx.strokeStyle = '#fde68a';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(hookX - 3, hookY + 3, 4, 0, Math.PI);
+                    ctx.stroke();
+                }
+            }
+
+            ctx.save();
+            ctx.translate(bobber.x, by);
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(0, 0, 7, Math.PI, 0);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(0, 0, 7, 0, Math.PI);
+            ctx.fill();
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(0, 0, 7, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+
+            if (state === 'bite') {
+                ctx.save();
+                ctx.font = 'bold 34px Plus Jakarta Sans';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#fde047';
+                ctx.shadowColor = 'rgba(249,115,22,0.9)';
+                ctx.shadowBlur = 12;
+                ctx.fillText('!', bobber.x, waterY - 30 + Math.sin(time * 28) * 5);
+                ctx.restore();
+            }
+        }
+
+        function drawMiniGameUI() {
+            if (state === 'charging') {
+                const bw = 18;
+                const bh = 125;
+                const bx = dockRightX - 115;
+                const by = waterY - 170;
+
+                ctx.fillStyle = 'rgba(15, 10, 25, 0.72)';
+                ctx.beginPath();
+                ctx.roundRect(bx - 4, by - 4, bw + 8, bh + 8, 12);
+                ctx.fill();
+
+                const fillH = bh * castPower;
+                const pg = ctx.createLinearGradient(0, by + bh, 0, by);
+                pg.addColorStop(0, '#4ade80');
+                pg.addColorStop(0.55, '#fbbf24');
+                pg.addColorStop(1, '#f43f5e');
+                ctx.fillStyle = pg;
+                ctx.beginPath();
+                ctx.roundRect(bx, by + (bh - fillH), bw, fillH, 8);
+                ctx.fill();
+            }
+
+            if (state === 'reeling') {
+                const tw = Math.min(300, W - 48);
+                const tx = (W - tw) / 2;
+                const ty = H - 108;
+
+                ctx.fillStyle = 'rgba(15, 10, 25, 0.72)';
+                ctx.beginPath();
+                ctx.roundRect(tx - 14, ty - 28, tw + 28, 70, 18);
+                ctx.fill();
+
+                ctx.font = 'bold 12px Plus Jakarta Sans';
+                ctx.fillStyle = '#fde68a';
+                ctx.textAlign = 'left';
+                ctx.fillText('TEGANGAN TALI', tx, ty - 10);
+                ctx.textAlign = 'right';
+                ctx.fillStyle = fishPulling ? '#fb7185' : '#4ade80';
+                ctx.fillText(fishPulling ? 'IKAN MELAWAN!' : 'GULUNG SEKARANG', tx + tw, ty - 10);
+
+                ctx.fillStyle = 'rgba(255,255,255,0.16)';
+                ctx.beginPath();
+                ctx.roundRect(tx, ty, tw, 14, 7);
+                ctx.fill();
+
+                const tg = ctx.createLinearGradient(tx, 0, tx + tw, 0);
+                tg.addColorStop(0, '#38bdf8');
+                tg.addColorStop(0.5, '#fbbf24');
+                tg.addColorStop(1, '#f43f5e');
+                ctx.fillStyle = tg;
+                ctx.beginPath();
+                ctx.roundRect(tx, ty, tw * tension, 14, 7);
+                ctx.fill();
+
+                ctx.fillStyle = 'rgba(255,255,255,0.14)';
+                ctx.beginPath();
+                ctx.roundRect(tx, ty + 22, tw, 8, 4);
+                ctx.fill();
+                ctx.fillStyle = '#4ade80';
+                ctx.beginPath();
+                ctx.roundRect(tx, ty + 22, tw * reelProgress, 8, 4);
+                ctx.fill();
+            }
+        }
+
+        function drawCatchJump() {
+            if (state !== 'catching' || !catchAnim.fish) return;
+            const t = Math.min(1, catchAnim.t);
+            const ex = dockRightX - 50;
+            const ey = waterY - 82;
+            const x = catchAnim.sx + (ex - catchAnim.sx) * t;
+            const y = catchAnim.sy + (ey - catchAnim.sy) * t - Math.sin(t * Math.PI) * 140;
+            const angle = (t - 0.5) * 1.4;
+            drawFishShape({ type: catchAnim.fish, dir: -1, size: catchAnim.fish.scale * 1.15, tailPhase: time * 20 }, x, y, angle);
+        }
+
+        function render() {
+            ctx.clearRect(0, 0, W, H);
+            drawSky();
+            drawWaterBackground();
+
+            for (const f of fishes) drawFishShape(f, f.x, f.y);
+            if (hookedFish && state === 'reeling') drawFishShape(hookedFish, hookedFish.x, hookedFish.y);
+
+            drawSurfaceWaves();
+            drawDockAndAngler();
+            drawFishingLineAndBobber();
+            drawCatchJump();
+            drawRainOverlay();
+            drawMiniGameUI();
+        }
+
+        let lastTs = 0;
+        function loop(ts) {
+            if (!lastTs) lastTs = ts;
+            const dt = Math.min(0.035, (ts - lastTs) / 1000);
+            lastTs = ts;
+            update(dt);
+            render();
+            requestAnimationFrame(loop);
+        }
+
+        /**
+         * UI MODAL KOLEKSI & TOKO UMPAN
+         */
+        function renderCollection() {
+            const grid = document.getElementById('collectionGrid');
+            grid.innerHTML = FISH_TYPES.map(ft => {
+                const entry = player.collection[ft.id];
+                const unlocked = !!entry;
+                return `
+                    <div class="rounded-2xl p-3 border ${unlocked ? 'bg-white/10 border-amber-200/30' : 'bg-black/25 border-white/10 opacity-60'}">
+                        <div class="flex items-center gap-2.5">
+                            <div class="text-2xl">${unlocked ? ft.icon : '❓'}</div>
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-white truncate">${unlocked ? ft.name : 'Belum Tertangkap'}</div>
+                                <div class="text-[11px] font-semibold text-amber-300">${ft.rarity}</div>
+                            </div>
+                        </div>
+                        <div class="mt-2 pt-2 border-t border-white/10 flex justify-between text-[11px] text-amber-100/80">
+                            <span>Jumlah: <b>${unlocked ? entry.count : 0}</b></span>
+                            <span>Rekor: <b>${unlocked ? entry.bestW + ' kg' : '-'}</b></span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderShop() {
+            const list = document.getElementById('shopList');
+            list.innerHTML = BAIT_SHOP.map(b => {
+                const qty = b.id === 'cacing' ? '∞' : (player.baitInv[b.id] || 0);
+                const isActive = player.activeBait === b.id;
+                const canUse = b.id === 'cacing' || (player.baitInv[b.id] || 0) > 0;
+                return `
+                    <div class="rounded-2xl p-3.5 bg-white/10 border ${isActive ? 'border-amber-400' : 'border-white/15'} flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <div class="text-2xl">${b.icon}</div>
+                            <div>
+                                <div class="text-sm font-bold text-white">${b.name} <span class="text-amber-300 text-xs">(${qty})</span></div>
+                                <div class="text-[11px] text-amber-100/80">${b.desc}</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            ${canUse && !isActive ? `<button data-equip="${b.id}" class="btn-press px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs cursor-pointer">Pakai</button>` : ''}
+                            ${isActive ? `<span class="px-2.5 py-1 rounded-xl bg-amber-400/20 text-amber-300 text-[11px] font-bold">Aktif</span>` : ''}
+                            ${b.price > 0 ? `<button data-buy="${b.id}" class="btn-press px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs cursor-pointer">🪙 ${b.price}</button>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            list.querySelectorAll('[data-buy]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const b = BAIT_SHOP.find(x => x.id === btn.dataset.buy);
+                    if (!b) return;
+                    if (player.coins >= b.price) {
+                        player.coins -= b.price;
+                        player.baitInv[b.id] = (player.baitInv[b.id] || 0) + (b.qty || 5);
+                        player.activeBait = b.id;
+                        sfx.playCatch();
+                        updateHUD();
+                        saveProgress();
+                        renderShop();
+                    } else {
+                        showFloatText('Koin kurang!', W / 2, H / 2 - 40, '#fb7185');
+                    }
+                });
+            });
+
+            list.querySelectorAll('[data-equip]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    player.activeBait = btn.dataset.equip;
+                    updateHUD();
+                    saveProgress();
+                    renderShop();
+                });
+            });
+        }
+
+        // Event Tombol Pengaturan Suasana
+        document.getElementById('btnSettings').addEventListener('click', () => {
+            updateSettingsUI();
+            document.getElementById('settingsModal').classList.remove('hidden');
+        });
+        document.getElementById('closeSettings').addEventListener('click', () => {
+            document.getElementById('settingsModal').classList.add('hidden');
+        });
+        document.querySelectorAll('#locationOptions [data-location]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                ambiance.location = btn.dataset.location;
+                saveAmbiance();
+                updateSettingsUI();
+            });
+        });
+        document.querySelectorAll('#timeOptions [data-time]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                ambiance.timeOfDay = btn.dataset.time;
+                saveAmbiance();
+                updateSettingsUI();
+            });
+        });
+        document.querySelectorAll('#weatherOptions [data-weather]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                ambiance.weather = btn.dataset.weather;
+                saveAmbiance();
+                updateSettingsUI();
+            });
+        });
+
+        // Event Tombol UI Utama
+        document.getElementById('btnStart').addEventListener('click', () => {
+            sfx.init();
+            startScreen.classList.add('hidden');
+            hud.classList.remove('hidden');
+            statusBanner.classList.remove('hidden');
+            state = 'idle';
+            updateHUD();
+            setStatus('Tahan layar atau Spasi untuk melempar kail', 'bg-amber-400');
+        });
+
+        document.getElementById('btnAudio').addEventListener('click', (e) => {
+            sfx.init();
+            const muted = sfx.toggleMute();
+            e.currentTarget.textContent = muted ? '🔇' : '🔊';
+        });
+
+        document.getElementById('btnCollection').addEventListener('click', () => {
+            renderCollection();
+            document.getElementById('collectionModal').classList.remove('hidden');
+        });
+        document.getElementById('closeCollection').addEventListener('click', () => {
+            document.getElementById('collectionModal').classList.add('hidden');
+        });
+
+        document.getElementById('btnShop').addEventListener('click', () => {
+            renderShop();
+            document.getElementById('shopModal').classList.remove('hidden');
+        });
+        document.getElementById('closeShop').addEventListener('click', () => {
+            document.getElementById('shopModal').classList.add('hidden');
+        });
+
+        window.addEventListener('resize', resize);
+        window.onload = () => {
+            resize();
+            updateHUD();
+            updateSettingsUI();
+            requestAnimationFrame(loop);
+        };
+    </script>
+</body>
+</html>
